@@ -57,11 +57,15 @@ const clamp = THREE.MathUtils.clamp;
 const CELL = 1.3;
 
 function islandLevel(x, z) {
-  const r = Math.sqrt((x / 25.5) ** 2 + (z / 19.7) ** 2);
-  if (r > 1.035) return -99;
-  const edge = clamp((1.02 - r) / 0.48, 0, 1);
-  const noise = Math.sin(x * 0.23) * 0.38 + Math.cos(z * 0.27) * 0.31 + Math.sin((x + z) * 0.13) * 0.24;
-  return Math.max(0, Math.min(5, Math.round(0.4 + edge * 3.6 + noise)));
+  // Match the exact cell grid and height formula used by addIsland(), so
+  // the player's sampled floor is the same surface that was actually built.
+  const gx = Math.round((x + 25.5) / CELL) * CELL - 25.5;
+  const gz = Math.round((z + 19.7) / CELL) * CELL - 19.7;
+  const r = Math.sqrt((gx / 25.5) ** 2 + (gz / 19.7) ** 2);
+  if (r > 1.02) return -99;
+  const edge = clamp((1 - r) / 0.5, 0, 1);
+  const noise = Math.sin(gx * 0.23) * 0.35 + Math.cos(gz * 0.19) * 0.3 + Math.sin((gx + gz) * 0.11) * 0.2;
+  return Math.max(0, Math.round(edge * 4.2 + noise));
 }
 function groundHeight(x, z) {
   const level = islandLevel(x, z);
