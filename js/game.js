@@ -12,8 +12,8 @@
   const W = canvas.width, H = canvas.height, GROUND = 244;
   const BEST_KEY = "dino-run-best-v1";
   const PALETTE = {
-    day: { ink: "#535353", eye: "#f7f7f7", ground: "#535353", cloud: "#c9d4cf", hill: "#f0f3ed", dust: "#9aa59b", moon: "#e5e8dc" },
-    night: { ink: "#f1f1f1", eye: "#29342f", ground: "#e8eee8", cloud: "#84958e", hill: "#35443e", dust: "#a9b6ad", moon: "#e6e9ce" }
+    day: { bg: "#ffffff", ink: "#535353", eye: "#ffffff", ground: "#535353", cloud: "#d7d7d7", dust: "#9a9a9a", moon: "#535353" },
+    night: { bg: "#535353", ink: "#f7f7f7", eye: "#535353", ground: "#f7f7f7", cloud: "#777777", dust: "#bdbdbd", moon: "#f7f7f7" }
   };
 
   let state = "ready", score = 0, best = Number(localStorage.getItem(BEST_KEY) || 0);
@@ -170,7 +170,7 @@
       particles.push({
         x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v,
         life: .28 + Math.random() * .42, max: .7, size: 2 + Math.random() * 3,
-        color: i % 3 ? palette().ink : "#d7a65b", kind: "spark"
+        color: palette().ink, kind: "spark"
       });
     }
   }
@@ -308,40 +308,44 @@
 
   function drawDino() {
     const p = palette(), x = Math.round(dino.x), y = Math.round(dino.y);
+    const c = p.ink;
     ctx.save();
     if (dino.duck) {
-      const bob = dino.onGround ? Math.floor(dino.runFrame) % 2 : 0;
-      drawPixelMask(TREX_DUCK, x, y + 15 + bob, 1.45, p.ink);
-      rect(x + 35, y + 18 + bob, 3, 3, p.eye);
-      rect(x + 39, y + 24 + bob, 5, 2, p.ink);
-      rect(x + 3, y + 31 + bob, 9, 3, p.ink);
-      rect(x + 24, y + 31 + bob, 9, 3, p.ink);
+      // Chrome-style low running silhouette: long body, tiny arms and two cycling legs.
+      rect(x + 1, y + 22, 35, 16, c);
+      rect(x + 8, y + 17, 29, 17, c);
+      rect(x + 27, y + 12, 16, 17, c);
+      rect(x + 34, y + 8, 10, 12, c);
+      rect(x + 41, y + 13, 5, 3, c);
+      rect(x - 4, y + 25, 14, 5, c);
+      rect(x + 24, y + 29, 7, 4, c);
+      rect(x + 34, y + 17, 3, 3, p.eye);
+      const f = Math.floor(dino.runFrame) % 2;
+      if (f === 0) { rect(x + 9, y + 35, 7, 10, c); rect(x + 5, y + 43, 11, 3, c); rect(x + 27, y + 35, 7, 7, c); }
+      else { rect(x + 15, y + 35, 7, 7, c); rect(x + 27, y + 35, 7, 10, c); rect(x + 26, y + 43, 11, 3, c); }
     } else {
-      const frame = Math.floor(dino.runFrame) % 2;
-      drawPixelMask(TREX, x, y, 2, p.ink);
-      // Eye, nostril and the characteristic short arm.
-      rect(x + 34, y + 10, 4, 4, p.eye);
-      rect(x + 36, y + 11, 2, 2, p.ink);
-      rect(x + 41, y + 17, 2, 2, p.ink);
-      rect(x + 24, y + 29, 9, 3, p.ink);
-      rect(x + 31, y + 31, 3, 4, p.ink);
-      if (dino.onGround) {
-        if (frame === 0) {
-          rect(x + 17, y + 39, 7, 8, p.ink);
-          rect(x + 11, y + 45, 11, 3, p.ink);
-          rect(x + 29, y + 37, 7, 8, p.ink);
-          rect(x + 31, y + 44, 10, 3, p.ink);
-        } else {
-          rect(x + 12, y + 37, 7, 8, p.ink);
-          rect(x + 8, y + 44, 10, 3, p.ink);
-          rect(x + 28, y + 39, 7, 8, p.ink);
-          rect(x + 29, y + 45, 11, 3, p.ink);
-        }
+      // Tail, torso, neck and squared head follow the original runner's recognizable profile.
+      rect(x + 1, y + 27, 13, 5, c);
+      rect(x + 7, y + 24, 8, 8, c);
+      rect(x + 12, y + 19, 21, 21, c);
+      rect(x + 17, y + 14, 18, 25, c);
+      rect(x + 23, y + 9, 18, 20, c);
+      rect(x + 29, y + 4, 15, 17, c);
+      rect(x + 36, y + 9, 8, 8, c);
+      rect(x + 42, y + 13, 5, 4, c);
+      rect(x + 34, y + 10, 3, 3, p.eye);
+      rect(x + 24, y + 29, 8, 3, c);
+      rect(x + 30, y + 31, 3, 4, c);
+      const f = Math.floor(dino.runFrame) % 2;
+      if (!dino.onGround) {
+        rect(x + 13, y + 38, 7, 8, c); rect(x + 27, y + 38, 7, 8, c);
+        rect(x + 9, y + 44, 10, 3, c); rect(x + 27, y + 44, 10, 3, c);
+      } else if (f === 0) {
+        rect(x + 14, y + 37, 7, 9, c); rect(x + 10, y + 44, 11, 3, c);
+        rect(x + 28, y + 35, 7, 8, c); rect(x + 31, y + 42, 10, 3, c);
       } else {
-        rect(x + 14, y + 39, 7, 8, p.ink);
-        rect(x + 29, y + 39, 7, 8, p.ink);
-        rect(x + 10, y + 45, 9, 3, p.ink);
-        rect(x + 29, y + 45, 10, 3, p.ink);
+        rect(x + 12, y + 35, 7, 8, c); rect(x + 8, y + 42, 10, 3, c);
+        rect(x + 27, y + 37, 7, 9, c); rect(x + 27, y + 44, 11, 3, c);
       }
     }
     ctx.restore();
@@ -401,22 +405,20 @@
 
   function drawBackground() {
     const p = palette();
-    rect(0, 0, W, H, night ? "#202a27" : "#fff");
+    rect(0, 0, W, H, p.bg);
+
     if (night) {
+      // Crescent moon, cut out with the exact background tone.
       ctx.fillStyle = p.moon;
       ctx.beginPath(); ctx.arc(760, 54, 17, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = "#202a27";
+      ctx.fillStyle = p.bg;
       ctx.beginPath(); ctx.arc(768, 47, 16, 0, Math.PI * 2); ctx.fill();
-      for (const s of stars) rect(s.x, s.y, s.size, s.size, "#dce5dc");
+      for (const s of stars) rect(s.x, s.y, s.size, s.size, "#eeeeee");
     } else {
-      ctx.fillStyle = "#f4f6ef";
+      // A very faint sun-like glow keeps the daytime field almost pure white.
+      ctx.fillStyle = "#f8f8f8";
       ctx.beginPath(); ctx.arc(760, 54, 17, 0, Math.PI * 2); ctx.fill();
     }
-    ctx.fillStyle = p.hill;
-    ctx.beginPath();
-    ctx.moveTo(0, GROUND);
-    for (let x = 0; x <= W; x += 75) ctx.lineTo(x, GROUND - 15 - Math.sin((x + groundOffset * .12) * .012) * 9);
-    ctx.lineTo(W, GROUND); ctx.fill();
     clouds.forEach(drawCloud);
   }
 
@@ -429,13 +431,7 @@
   }
 
   function drawSpeedLines() {
-    if (speed < 540 || state !== "running") return;
-    ctx.globalAlpha = Math.min(.22, (speed - 540) / 900);
-    for (let i = 0; i < 5; i++) {
-      const x = (i * 197 - elapsed * speed * 1.7 + W * 5) % W;
-      rect(x, 65 + (i * 37) % 115, 15 + (i % 3) * 8, 1, palette().ink);
-    }
-    ctx.globalAlpha = 1;
+    // The original game keeps the playfield clean; speed is conveyed by animation.
   }
 
   function draw() {
