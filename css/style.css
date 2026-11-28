@@ -1,0 +1,60 @@
+@import url('data:text/css,');
+:root{color-scheme:light;--ink:#20262b;--muted:#7b858c;--line:#e8ecef;--paper:#f5f7f8;--green:#5b9b62;--green-dark:#3e7548;--orange:#e5a24d}
+*{box-sizing:border-box}
+html{min-height:100%;background:var(--paper)}
+body{margin:0;color:var(--ink);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;background:radial-gradient(ellipse at 50% 0%,#fff 0%,#f5f7f8 68%);min-height:100vh}
+button{font:inherit}
+.app-shell{width:min(1080px,calc(100% - 48px));margin:0 auto;padding:28px 0 22px}
+.topbar{display:flex;align-items:center;justify-content:space-between}
+.brand{display:flex;align-items:center;gap:11px;color:var(--ink);text-decoration:none;font-weight:900;font-size:18px;letter-spacing:.08em;line-height:1}
+.brand-mark{display:grid;place-items:center;width:39px;height:39px;border-radius:12px;background:#24302b;color:#c6e5a5;font-size:22px;font-weight:950;letter-spacing:-.08em;box-shadow:0 4px 10px #263b2b20}
+.brand-light{font-weight:500;color:#84918a}
+.brand small{display:block;margin-top:5px;font-size:8px;letter-spacing:.22em;color:#929b96;font-weight:800}
+.top-actions{display:flex;align-items:center;gap:13px}
+.offline-pill{display:flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid #dfe9df;border-radius:30px;background:#f7fbf6;color:#58785c;font-size:10px;font-weight:850;letter-spacing:.1em}
+.offline-pill i,.state-dot{width:7px;height:7px;border-radius:50%;background:#6ab477;box-shadow:0 0 0 3px #6ab47720}
+.icon-button{width:36px;height:36px;border:1px solid var(--line);border-radius:11px;background:#fff;color:#52615a;font-size:17px;cursor:pointer}
+.icon-button.muted{opacity:.5}
+.intro{text-align:center;padding:54px 0 29px}
+.eyebrow{margin:0 0 13px;color:#7c987e;font-size:10px;font-weight:900;letter-spacing:.24em}
+h1{margin:0;font-size:clamp(38px,6vw,64px);font-weight:950;letter-spacing:-.065em;line-height:1}
+h1 span{color:var(--green)}
+.intro-copy{margin:15px 0 0;color:#7e888d;font-size:14px}
+.game-card{overflow:hidden;border:1px solid #e6eaeb;border-radius:18px;background:#fff;box-shadow:0 18px 55px #263b2b0b}
+.game-toolbar{height:66px;display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;padding:0 25px;border-bottom:1px solid #edf0f0}
+.stat{display:flex;flex-direction:column;gap:2px}
+.stat-label{font-size:9px;font-weight:900;letter-spacing:.18em;color:#9aa3a4}
+.stat strong{font-size:18px;letter-spacing:.12em;font-variant-numeric:tabular-nums}
+.stat-right{text-align:right}
+.game-state{justify-self:center;display:flex;align-items:center;gap:8px;color:#829087;font-size:9px;font-weight:900;letter-spacing:.16em}
+.state-dot{width:6px;height:6px}
+.canvas-wrap{position:relative;overflow:hidden;background:linear-gradient(180deg,#fbfcf8 0%,#f5f8f0 100%);touch-action:manipulation}
+canvas{display:block;width:100%;height:auto;aspect-ratio:3/1;max-height:340px;outline:none}
+.start-overlay,.pause-overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:#f8faf5d9;backdrop-filter:blur(2px);transition:opacity .2s}
+.start-overlay.hidden,.pause-overlay.hidden{opacity:0;pointer-events:none}
+.overlay-kicker{font-size:9px;letter-spacing:.22em;font-weight:900;color:#8b9b8c}
+.overlay-title{margin:6px 0 3px;font-size:clamp(29px,5vw,43px);font-weight:950;letter-spacing:-.06em;color:#29352d}
+.start-overlay p{margin:6px 0 17px;color:#7d8980;font-size:12px}
+kbd{display:inline-grid;place-items:center;min-width:24px;height:22px;padding:0 6px;border:1px solid #dce2dc;border-bottom-width:2px;border-radius:5px;background:#fff;color:#536158;font-size:9px;font-weight:900}
+.primary-button{border:0;border-radius:8px;padding:12px 19px;background:#345f3d;color:#fff;font-size:10px;font-weight:900;letter-spacing:.14em;cursor:pointer;box-shadow:0 5px 13px #345f3d30}
+.primary-button span{margin-left:12px;font-size:15px}
+.primary-button:hover{background:#274d30;transform:translateY(-1px)}
+.pause-overlay{gap:8px;background:#f7faf0d9;color:#344738}
+.pause-symbol{font-size:35px;font-weight:900}
+.pause-overlay strong{font-size:20px;letter-spacing:.12em}
+.pause-overlay span{font-size:11px;color:#7c8b7e}
+.game-footer{display:flex;align-items:center;justify-content:space-between;padding:14px 23px;border-top:1px solid #edf0f0}
+.control-hint{display:flex;align-items:center;gap:8px;color:#929b9d;font-size:9px;font-weight:800;letter-spacing:.08em}
+.control-hint kbd{margin-left:5px}
+.control-hint kbd:first-child{margin-left:0}
+.text-button{border:0;background:transparent;color:#728176;font-size:9px;font-weight:900;letter-spacing:.12em;cursor:pointer}
+.text-button:hover{color:#345f3d}
+.bottom-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:17px}
+.info-card{display:flex;align-items:flex-start;gap:13px;padding:18px 19px;border:1px solid #e8ece9;border-radius:13px;background:#ffffffa8}
+.info-icon{display:grid;place-items:center;flex:0 0 34px;height:34px;border-radius:10px;background:#edf5eb;color:#58805d;font-size:22px}
+.info-icon.trophy{background:#fbf2e5;color:#bd8a42}
+.info-card h2{margin:1px 0 5px;font-size:9px;font-weight:950;letter-spacing:.16em}
+.info-card p{margin:0;color:#87918c;font-size:11px;line-height:1.6}
+.site-footer{display:flex;justify-content:space-between;margin-top:26px;color:#a1aaa5;font-size:8px;font-weight:850;letter-spacing:.17em}
+@media(max-width:650px){.app-shell{width:calc(100% - 26px);padding-top:16px}.intro{padding:43px 0 23px}.intro-copy{font-size:12px}.game-toolbar{height:57px;padding:0 14px}.game-state{font-size:8px;letter-spacing:.08em}.stat strong{font-size:15px}.game-footer{padding:12px 13px}.control-hint{gap:5px;font-size:8px}.control-hint kbd{margin-left:2px}.bottom-grid{grid-template-columns:1fr;gap:9px}.info-card{padding:14px}.site-footer{font-size:7px}.offline-pill{font-size:8px;padding:7px 9px}.brand{font-size:15px}.brand-mark{width:35px;height:35px}}
+@media(max-width:390px){.control-hint span:nth-of-type(2),.control-hint kbd:nth-of-type(3){display:none}.game-state{font-size:7px}.top-actions{gap:7px}}
