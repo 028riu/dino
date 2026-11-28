@@ -1,0 +1,11 @@
+{
+  "name": "DINO RUN — Offline Runner",
+  "short_name": "DINO RUN",
+  "description": "Trò chơi khủng long chạy vô tận, có thể chơi offline sau lần tải đầu tiên.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f5f7f8",
+  "theme_color": "#f7f8fa",
+  "orientation": "landscape"
+}
