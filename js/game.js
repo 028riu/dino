@@ -1,174 +1,509 @@
 (() => {
   "use strict";
+
   const canvas = document.getElementById("game");
-  const ctx = canvas.getContext("2d");
+  const ctx = canvas.getContext("2d", { alpha: false });
   const $ = (id) => document.getElementById(id);
   const scoreEl = $("score"), bestEl = $("best"), stateText = $("stateText");
   const startOverlay = $("startOverlay"), pauseOverlay = $("pauseOverlay");
   const startButton = $("startButton"), restartButton = $("restartButton");
   const soundButton = $("soundButton");
+
   const W = canvas.width, H = canvas.height, GROUND = 244;
   const BEST_KEY = "dino-run-best-v1";
-  let state = "ready", score = 0, best = Number(localStorage.getItem(BEST_KEY) || 0);
-  let speed = 360, spawnIn = 1.25, elapsed = 0, lastTime = 0, soundOn = true, audio = null;
-  let obstacles = [], clouds = [], particles = [], groundOffset = 0, night = false, nightTimer = 0;
-  const dino = { x: 105, y: GROUND - 48, w: 44, h: 48, vy: 0, onGround: true, duck: false, runFrame: 0, blink: 0 };
+  const PALETTE = {
+    day: { ink: "#535353", eye: "#f7f7f7", ground: "#535353", cloud: "#c9d4cf", hill: "#f0f3ed", dust: "#9aa59b", moon: "#e5e8dc" },
+    night: { ink: "#f1f1f1", eye: "#29342f", ground: "#e8eee8", cloud: "#84958e", hill: "#35443e", dust: "#a9b6ad", moon: "#e6e9ce" }
+  };
 
-  bestEl.textContent = format(best);
+  let state = "ready", score = 0, best = Number(localStorage.getItem(BEST_KEY) || 0);
+  let speed = 360, spawnIn = 1.25, elapsed = 0, lastTime = 0;
+  let soundOn = true, audio = null, night = false, nightTimer = 0;
+  let obstacles = [], clouds = [], particles = [], stars = [], groundMarks = [];
+  let groundOffset = 0, scoreMilestone = 0, shake = 0, duckHeld = false;
+  const dino = {
+    x: 105, y: GROUND - 48, w: 44, h: 48, vy: 0,
+    onGround: true, duck: false, runFrame: 0, blink: 0,
+    coyote: 0, jumpBuffer: 0
+  };
+
+  // Pixel masks use the same chunky silhouette style as the Chrome runner.
+  const TREX = [
+    "0000000000001111110000",
+    "0000000000111111111000",
+    "0000000001111111111100",
+    "0000000011111111111110",
+    "0000000011111111111110",
+    "0000000011111111111110",
+    "0000000011111111111000",
+    "0000000011111111100000",
+    "0000000011111111000000",
+    "0000000011111111000000",
+    "0000000011111111111000",
+    "0000000011111111111100",
+    "0000000011111111111110",
+    "0000000011111111111110",
+    "0000000011111111111110",
+    "0000000011111111111100",
+    "0000000011111111111000",
+    "0000000011111111000000",
+    "0000000011111111000000",
+    "0000000011111111000000",
+    "0000000011111111000000",
+    "0000000011111111000000",
+    "0000000011111111000000",
+    "0000000011111111000000"
+  ];
+  const TREX_DUCK = [
+    "000000000000000000000000000000",
+    "000000000000111111111111000000",
+    "000000000111111111111111110000",
+    "000000011111111111111111111000",
+    "000001111111111111111111111100",
+    "000111111111111111111111111110",
+    "001111111111111111111111111111",
+    "011111111111111111111111111111",
+    "111111111111111111111111111110",
+    "111111111111111111111111111100",
+    "001111111111111111111111110000",
+    "000011111111111111111111000000",
+    "000001111100000111110000000000",
+    "000001111100000111110000000000",
+    "000001111100000111110000000000",
+    "000001111100000111110000000000"
+  ];
+
   function format(n) { return String(Math.floor(n)).padStart(5, "0"); }
+  function palette() { return night ? PALETTE.night : PALETTE.day; }
+  bestEl.textContent = format(best);
+
   function setState(next) {
     state = next;
-    stateText.textContent = ({ready:"READY TO RUN",running:"RUN IN PROGRESS",paused:"PAUSED",over:"RUN ENDED"})[next];
+    stateText.textContent = ({ ready: "READY TO RUN", running: "RUN IN PROGRESS", paused: "PAUSED", over: "RUN ENDED" })[next];
     startOverlay.classList.toggle("hidden", next !== "ready" && next !== "over");
     pauseOverlay.classList.toggle("hidden", next !== "paused");
     if (next === "over") {
-      document.querySelector(".overlay-kicker").textContent = "THAT WAS A GOOD RUN";
-      document.querySelector(".overlay-title").textContent = "GAME OVER";
+      $(".overlay-kicker").textContent = "THAT WAS A GOOD RUN";
+      $(".overlay-title").textContent = "GAME OVER";
       startButton.innerHTML = "TRY AGAIN <span>↻</span>";
-      startOverlay.querySelector("p").textContent = "Nhấn Space hoặc nút bên dưới để chạy lại";
+      startOverlay.querySelector("p").textContent = "Nhấn Space hoặc chạm để chơi lại";
     } else if (next === "ready") {
-      document.querySelector(".overlay-kicker").textContent = "YOUR ADVENTURE STARTS HERE";
-      document.querySelector(".overlay-title").textContent = "READY?";
+      $(".overlay-kicker").textContent = "YOUR ADVENTURE STARTS HERE";
+      $(".overlay-title").textContent = "READY?";
       startButton.innerHTML = "START RUN <span>→</span>";
       startOverlay.querySelector("p").textContent = "Nhấn SPACE hoặc chạm vào màn hình để bắt đầu";
     }
   }
-  function tone(freq=440, duration=.07, type="square", volume=.025) {
+
+  function tone(freq = 440, duration = .06, type = "square", volume = .018) {
     if (!soundOn) return;
     try {
       audio ||= new (window.AudioContext || window.webkitAudioContext)();
       if (audio.state === "suspended") audio.resume();
       const osc = audio.createOscillator(), gain = audio.createGain();
-      osc.type = type; osc.frequency.value = freq; gain.gain.setValueAtTime(volume, audio.currentTime);
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, audio.currentTime);
+      gain.gain.setValueAtTime(volume, audio.currentTime);
       gain.gain.exponentialRampToValueAtTime(.001, audio.currentTime + duration);
-      osc.connect(gain); gain.connect(audio.destination); osc.start(); osc.stop(audio.currentTime + duration);
+      osc.connect(gain); gain.connect(audio.destination);
+      osc.start(); osc.stop(audio.currentTime + duration);
     } catch (_) {}
   }
+
   function reset() {
-    score = 0; speed = 360; spawnIn = 1.15; elapsed = 0; obstacles = []; particles = [];
-    groundOffset = 0; night = false; nightTimer = 0;
-    dino.y = GROUND - dino.h; dino.vy = 0; dino.onGround = true; dino.duck = false; dino.runFrame = 0;
+    score = 0; speed = 360; spawnIn = 1.05; elapsed = 0;
+    obstacles = []; particles = []; groundOffset = 0; night = false; nightTimer = 0;
+    scoreMilestone = 0; shake = 0; duckHeld = false;
+    dino.y = GROUND - 48; dino.vy = 0; dino.onGround = true;
+    dino.duck = false; dino.runFrame = 0; dino.coyote = 0; dino.jumpBuffer = 0;
     scoreEl.textContent = format(0);
   }
+
   function start() {
     if (state === "over" || state === "ready") reset();
-    setState("running"); lastTime = performance.now(); tone(520,.06);
+    setState("running");
+    lastTime = performance.now();
+    tone(520, .05);
   }
+
   function jump() {
     if (state === "ready" || state === "over") { start(); return; }
     if (state !== "running") return;
-    if (dino.onGround) { dino.vy = -690; dino.onGround = false; dino.duck = false; tone(620,.075); }
-  }
-  function togglePause() {
-    if (state === "running") { setState("paused"); }
-    else if (state === "paused") { setState("running"); lastTime = performance.now(); }
-  }
-  function addObstacle() {
-    const bird = score > 350 && Math.random() < .27;
-    const tall = Math.random() < .35;
-    const h = bird ? 25 : (tall ? 66 : 48);
-    const w = bird ? 46 : (tall ? 34 : 25);
-    obstacles.push({x:W+20,y:bird ? GROUND-82-Math.random()*30 : GROUND-h,w,h,type:bird?"bird":"cactus",phase:Math.random()*6});
-  }
-  function burst(x,y) {
-    for(let i=0;i<12;i++) particles.push({x,y,vx:(Math.random()-.5)*150,vy:-Math.random()*130,life:.35+Math.random()*.3});
-  }
-  function update(dt) {
-    if(state!=="running") return;
-    elapsed += dt; score += dt * (speed/10); speed = Math.min(720,360+score*.22);
-    scoreEl.textContent = format(score);
-    nightTimer += dt;
-    if(nightTimer>18){night=!night;nightTimer=0;}
-    groundOffset = (groundOffset + speed*dt) % 900;
-    dino.runFrame += dt*14;
-    dino.blink = Math.max(0,dino.blink-dt);
-    dino.vy += 1900*dt; dino.y += dino.vy*dt;
-    const floor = GROUND - (dino.duck ? 29 : 48);
-    if(dino.y>=floor){dino.y=floor;dino.vy=0;dino.onGround=true;}
-    spawnIn -= dt;
-    if(spawnIn<=0){addObstacle();spawnIn=Math.max(.68,1.35+Math.random()*.75-(speed-360)/850);}
-    obstacles.forEach(o=>o.x-=speed*dt);
-    obstacles = obstacles.filter(o=>o.x+o.w>-20);
-    clouds.forEach(c=>c.x-=c.v*dt); clouds=clouds.filter(c=>c.x>-100);
-    if(Math.random()<dt*.25) clouds.push({x:W+30,y:35+Math.random()*95,s: .6+Math.random()*.8,v:18+Math.random()*17});
-    particles.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=400*dt;p.life-=dt;});
-    particles=particles.filter(p=>p.life>0);
-    const box={x:dino.x+8,y:dino.y+7,w:dino.w-16,h:(dino.duck?22:36)};
-    for(const o of obstacles){
-      const ox=o.x+5, oy=o.y+5, ow=o.w-10, oh=o.h-8;
-      if(box.x<ox+ow && box.x+box.w>ox && box.y<oy+oh && box.y+box.h>oy){gameOver();break;}
+    dino.jumpBuffer = .12;
+    if (dino.onGround || dino.coyote > 0) {
+      dino.vy = -690;
+      dino.onGround = false;
+      dino.duck = false;
+      dino.jumpBuffer = 0;
+      puff(dino.x + 13, GROUND - 3, 5);
+      tone(620, .07);
     }
   }
-  function gameOver(){
-    if(state!=="running") return;
-    burst(dino.x+20,dino.y+20); tone(145,.22,"sawtooth",.035);
-    best=Math.max(best,Math.floor(score)); localStorage.setItem(BEST_KEY,String(best)); bestEl.textContent=format(best);
+
+  function setDuck(on) {
+    duckHeld = on;
+    if (state !== "running") return;
+    // Respond immediately on keydown, including while airborne.
+    dino.duck = on;
+    if (on && !dino.onGround) dino.vy = Math.max(dino.vy, 120);
+  }
+
+  function togglePause() {
+    if (state === "running") setState("paused");
+    else if (state === "paused") { setState("running"); lastTime = performance.now(); }
+  }
+
+  function puff(x, y, count = 4) {
+    for (let i = 0; i < count; i++) {
+      particles.push({
+        x: x + Math.random() * 8, y: y - Math.random() * 5,
+        vx: -35 - Math.random() * 75, vy: -12 - Math.random() * 55,
+        life: .22 + Math.random() * .24, max: .46, size: 2 + Math.random() * 3,
+        color: palette().dust, kind: "dust"
+      });
+    }
+  }
+
+  function burst(x, y) {
+    for (let i = 0; i < 20; i++) {
+      const a = Math.random() * Math.PI * 2, v = 55 + Math.random() * 180;
+      particles.push({
+        x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v,
+        life: .28 + Math.random() * .42, max: .7, size: 2 + Math.random() * 3,
+        color: i % 3 ? palette().ink : "#d7a65b", kind: "spark"
+      });
+    }
+  }
+
+  function addObstacle() {
+    const canBird = score > 300;
+    const bird = canBird && Math.random() < Math.min(.32, .13 + score / 5000);
+    if (bird) {
+      const heights = [GROUND - 49, GROUND - 77, GROUND - 104];
+      const y = heights[Math.floor(Math.random() * heights.length)];
+      obstacles.push({ x: W + 25, y, w: 46, h: 32, type: "bird", phase: Math.random() * 6, flap: 0 });
+      return;
+    }
+    const cluster = Math.random();
+    const count = cluster < .22 ? 3 : cluster < .58 ? 2 : 1;
+    const tall = Math.random() < .38;
+    const unitW = tall ? 25 : 17, h = tall ? 66 : 47;
+    obstacles.push({ x: W + 25, y: GROUND - h, w: count * unitW + (count - 1) * 5, h, type: "cactus", count, unitW });
+  }
+
+  function update(dt) {
+    if (state !== "running") return;
+    elapsed += dt;
+    const previousScore = Math.floor(score / 100);
+    score += dt * (speed / 10);
+    speed = Math.min(760, 360 + score * .22);
+    scoreEl.textContent = format(score);
+
+    const milestone = Math.floor(score / 100);
+    if (milestone > previousScore && milestone > scoreMilestone) {
+      scoreMilestone = milestone;
+      if (milestone % 5 === 0) tone(880, .035, "sine", .009);
+    }
+
+    nightTimer += dt;
+    if (nightTimer > 18) { night = !night; nightTimer = 0; }
+    groundOffset = (groundOffset + speed * dt) % 1200;
+
+    dino.runFrame += dt * (speed / 22);
+    dino.blink = Math.max(0, dino.blink - dt);
+    dino.coyote = dino.onGround ? .085 : Math.max(0, dino.coyote - dt);
+    dino.jumpBuffer = Math.max(0, dino.jumpBuffer - dt);
+
+    const gravity = dino.duck && !dino.onGround ? 2650 : 1900;
+    dino.vy += gravity * dt;
+    dino.y += dino.vy * dt;
+    const standingFloor = GROUND - 48;
+    if (dino.y >= standingFloor) {
+      if (!dino.onGround && dino.vy > 150) puff(dino.x + 12, GROUND - 2, 5);
+      dino.y = standingFloor;
+      dino.vy = 0;
+      dino.onGround = true;
+      if (duckHeld) dino.duck = true;
+      if (dino.jumpBuffer > 0) jump();
+    } else dino.onGround = false;
+
+    if (dino.onGround && dino.duck && Math.floor(dino.runFrame) % 5 === 0 && Math.random() < dt * 7) {
+      puff(dino.x + 3, GROUND - 2, 2);
+    }
+
+    spawnIn -= dt;
+    if (spawnIn <= 0) {
+      addObstacle();
+      const difficulty = Math.min(.42, (speed - 360) / 1000);
+      spawnIn = Math.max(.68, 1.25 + Math.random() * .72 - difficulty);
+    }
+
+    for (const o of obstacles) {
+      o.x -= speed * dt;
+      if (o.type === "bird") o.flap += dt * 12;
+    }
+    obstacles = obstacles.filter(o => o.x + o.w > -30);
+
+    clouds.forEach(c => c.x -= c.v * dt);
+    clouds = clouds.filter(c => c.x > -100);
+    if (Math.random() < dt * .22) clouds.push({ x: W + 35, y: 28 + Math.random() * 95, s: .65 + Math.random() * .7, v: 16 + Math.random() * 18 });
+
+    particles.forEach(p => {
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      p.vy += (p.kind === "dust" ? 110 : 360) * dt;
+      p.life -= dt;
+    });
+    particles = particles.filter(p => p.life > 0);
+    shake = Math.max(0, shake - dt * 24);
+
+    const box = dino.duck
+      ? { x: dino.x + 5, y: dino.y + 23, w: 38, h: 23 }
+      : { x: dino.x + 8, y: dino.y + 7, w: 29, h: 39 };
+
+    for (const o of obstacles) {
+      const inset = o.type === "bird" ? 5 : 3;
+      const hit = { x: o.x + inset, y: o.y + inset, w: o.w - inset * 2, h: o.h - inset * 2 };
+      if (box.x < hit.x + hit.w && box.x + box.w > hit.x && box.y < hit.y + hit.h && box.y + box.h > hit.y) {
+        gameOver();
+        break;
+      }
+    }
+  }
+
+  function gameOver() {
+    if (state !== "running") return;
+    burst(dino.x + 24, dino.y + 24);
+    shake = 5;
+    tone(145, .22, "sawtooth", .03);
+    best = Math.max(best, Math.floor(score));
+    localStorage.setItem(BEST_KEY, String(best));
+    bestEl.textContent = format(best);
     setState("over");
   }
-  function rect(x,y,w,h,color){ctx.fillStyle=color;ctx.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));}
-  function drawCloud(c){
-    ctx.fillStyle=night?"#c5d0cb":"#dce5d9";
-    ctx.beginPath();ctx.ellipse(c.x,c.y,24*c.s,7*c.s,0,0,Math.PI*2);ctx.ellipse(c.x-12*c.s,c.y+2*c.s,11*c.s,6*c.s,0,0,Math.PI*2);ctx.ellipse(c.x+10*c.s,c.y+1*c.s,14*c.s,7*c.s,0,0,Math.PI*2);ctx.fill();
+
+  function rect(x, y, w, h, color) {
+    ctx.fillStyle = color;
+    ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
   }
-  function drawDino(){
-    const x=dino.x,y=dino.y, color=night?"#d8e6d4":"#35463a";
-    ctx.save();ctx.fillStyle=color;
-    if(dino.duck){
-      rect(x+1,y+10,35,18,color);rect(x+28,y+3,17,17,color);rect(x+38,y+7,3,3,night?"#27342c":"#f7f8f3");
-      rect(x+5,y+25,10,5,color);rect(x+25,y+25,10,5,color);rect(x-5,y+13,10,5,color);
-    }else{
-      rect(x+8,y+17,25,23,color);rect(x+23,y+4,17,19,color);rect(x+34,y+10,3,3,night?"#27342c":"#f5f7f2");
-      rect(x+3,y+22,9,7,color);rect(x+12,y+37,8,11,color);rect(x+27,y+37,8,11,color);
-      const frame=Math.floor(dino.runFrame)%2;
-      if(!dino.onGround){rect(x+12,y+39,7,9,color);rect(x+29,y+39,7,9,color);}
-      else if(frame===0){rect(x+10,y+39,7,9,color);rect(x+27,y+39,7,9,color);rect(x+6,y+45,11,3,color);}
-      else{rect(x+16,y+39,7,9,color);rect(x+29,y+39,7,9,color);rect(x+25,y+45,11,3,color);}
-      rect(x+2,y+18,8,5,color);
+
+  function drawCloud(c) {
+    const p = palette();
+    ctx.fillStyle = p.cloud;
+    ctx.beginPath();
+    ctx.ellipse(c.x, c.y, 22 * c.s, 6 * c.s, 0, 0, Math.PI * 2);
+    ctx.ellipse(c.x - 12 * c.s, c.y + 2 * c.s, 11 * c.s, 6 * c.s, 0, 0, Math.PI * 2);
+    ctx.ellipse(c.x + 10 * c.s, c.y + 1 * c.s, 14 * c.s, 7 * c.s, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function drawPixelMask(mask, x, y, pixel, color) {
+    ctx.fillStyle = color;
+    for (let row = 0; row < mask.length; row++) {
+      const line = mask[row];
+      for (let col = 0; col < line.length; col++) {
+        if (line[col] === "1") ctx.fillRect(Math.round(x + col * pixel), Math.round(y + row * pixel), pixel, pixel);
+      }
+    }
+  }
+
+  function drawDino() {
+    const p = palette(), x = Math.round(dino.x), y = Math.round(dino.y);
+    ctx.save();
+    if (dino.duck) {
+      const bob = dino.onGround ? Math.floor(dino.runFrame) % 2 : 0;
+      drawPixelMask(TREX_DUCK, x, y + 15 + bob, 1.45, p.ink);
+      rect(x + 35, y + 18 + bob, 3, 3, p.eye);
+      rect(x + 39, y + 24 + bob, 5, 2, p.ink);
+      rect(x + 3, y + 31 + bob, 9, 3, p.ink);
+      rect(x + 24, y + 31 + bob, 9, 3, p.ink);
+    } else {
+      const frame = Math.floor(dino.runFrame) % 2;
+      drawPixelMask(TREX, x, y, 2, p.ink);
+      // Eye, nostril and the characteristic short arm.
+      rect(x + 34, y + 10, 4, 4, p.eye);
+      rect(x + 36, y + 11, 2, 2, p.ink);
+      rect(x + 41, y + 17, 2, 2, p.ink);
+      rect(x + 24, y + 29, 9, 3, p.ink);
+      rect(x + 31, y + 31, 3, 4, p.ink);
+      if (dino.onGround) {
+        if (frame === 0) {
+          rect(x + 17, y + 39, 7, 8, p.ink);
+          rect(x + 11, y + 45, 11, 3, p.ink);
+          rect(x + 29, y + 37, 7, 8, p.ink);
+          rect(x + 31, y + 44, 10, 3, p.ink);
+        } else {
+          rect(x + 12, y + 37, 7, 8, p.ink);
+          rect(x + 8, y + 44, 10, 3, p.ink);
+          rect(x + 28, y + 39, 7, 8, p.ink);
+          rect(x + 29, y + 45, 11, 3, p.ink);
+        }
+      } else {
+        rect(x + 14, y + 39, 7, 8, p.ink);
+        rect(x + 29, y + 39, 7, 8, p.ink);
+        rect(x + 10, y + 45, 9, 3, p.ink);
+        rect(x + 29, y + 45, 10, 3, p.ink);
+      }
     }
     ctx.restore();
   }
-  function drawCactus(o){
-    const c=night?"#b6c9a8":"#527d56",x=o.x,y=o.y,w=o.w,h=o.h;
-    rect(x+w*.35,y,w*.32,h,c);rect(x+w*.08,y+h*.38,w*.28,7,c);rect(x+w*.08,y+h*.23,7,h*.18,c);
-    rect(x+w*.65,y+h*.55,w*.27,7,c);rect(x+w*.85,y+h*.37,7,h*.2,c);
-    rect(x+w*.42,y+4,3,h-8,night?"#d6e1ca":"#729674");
+
+  function drawCactus(o) {
+    const p = palette(), x = Math.round(o.x), y = Math.round(o.y);
+    const unit = o.unitW || 17, count = o.count || 1;
+    for (let i = 0; i < count; i++) {
+      const cx = x + i * (unit + 5), tall = o.h > 55;
+      const stemW = tall ? 11 : 9;
+      rect(cx + 5, y + 1, stemW, o.h - 1, p.ink);
+      rect(cx + 2, y + o.h * .32, 5, 4, p.ink);
+      rect(cx, y + o.h * .19, 5, o.h * .18, p.ink);
+      rect(cx + 14, y + o.h * .56, 5, 4, p.ink);
+      rect(cx + 14, y + o.h * .39, 5, o.h * .19, p.ink);
+      rect(cx + 8, y + 4, 2, o.h - 9, night ? "#aab8ae" : "#777");
+    }
   }
-  function drawBird(o){
-    const flap=Math.sin(elapsed*13+o.phase)>0?1:0, color=night?"#c8d3c9":"#53645a";
-    rect(o.x+10,o.y+10,25,10,color);rect(o.x+32,o.y+8,8,8,color);rect(o.x+39,o.y+11,7,3,"#c58b4b");
-    if(flap){rect(o.x+12,o.y,8,12,color);rect(o.x+21,o.y+4,10,7,color);}else{rect(o.x+12,o.y+17,9,9,color);rect(o.x+21,o.y+17,10,6,color);}
-    rect(o.x+15,o.y+18,3,5,color);rect(o.x+29,o.y+18,3,5,color);
+
+  function drawBird(o) {
+    const p = palette(), x = Math.round(o.x), y = Math.round(o.y);
+    const flap = Math.floor(o.flap / 2) % 2;
+    rect(x + 12, y + 13, 24, 9, p.ink);
+    rect(x + 31, y + 8, 11, 11, p.ink);
+    rect(x + 40, y + 12, 6, 3, p.ink);
+    rect(x + 34, y + 11, 2, 2, p.eye);
+    if (flap === 0) {
+      rect(x + 8, y + 2, 8, 11, p.ink);
+      rect(x + 16, y + 6, 9, 7, p.ink);
+      rect(x + 12, y + 22, 8, 8, p.ink);
+      rect(x + 20, y + 23, 9, 5, p.ink);
+    } else {
+      rect(x + 9, y + 18, 9, 11, p.ink);
+      rect(x + 18, y + 19, 9, 8, p.ink);
+      rect(x + 12, y + 4, 8, 6, p.ink);
+    }
+    rect(x + 17, y + 21, 3, 7, p.ink);
+    rect(x + 30, y + 21, 3, 7, p.ink);
   }
-  function draw(){
-    const bg=night?"#293a36":"#fbfcf8", ink=night?"#dce7d9":"#526657", ground=night?"#829789":"#9eae9e";
-    rect(0,0,W,H,bg);
-    if(night){ctx.fillStyle="#e3e8bb";ctx.beginPath();ctx.arc(755,57,17,0,Math.PI*2);ctx.fill();rect(762,45,16,22,bg);}
+
+  function drawGround() {
+    const p = palette();
+    rect(0, GROUND, W, 2, p.ground);
+    for (let i = 0; i < 46; i++) {
+      const x = (i * 31 - groundOffset) % (W + 20);
+      const px = x < 0 ? x + W + 20 : x;
+      const y = GROUND + 12 + (i % 4) * 7;
+      rect(px, y, i % 5 === 0 ? 7 : 3, 1, p.dust);
+    }
+    // Tiny stones and irregular ground marks scroll at a different speed.
+    for (let i = 0; i < 12; i++) {
+      const x = (i * 89 - groundOffset * .42 + W * 2) % W;
+      rect(x, GROUND + 5 + (i % 3) * 12, 2, 2, p.dust);
+    }
+  }
+
+  function drawBackground() {
+    const p = palette();
+    rect(0, 0, W, H, night ? "#202a27" : "#fff");
+    if (night) {
+      ctx.fillStyle = p.moon;
+      ctx.beginPath(); ctx.arc(760, 54, 17, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#202a27";
+      ctx.beginPath(); ctx.arc(768, 47, 16, 0, Math.PI * 2); ctx.fill();
+      for (const s of stars) rect(s.x, s.y, s.size, s.size, "#dce5dc");
+    } else {
+      ctx.fillStyle = "#f4f6ef";
+      ctx.beginPath(); ctx.arc(760, 54, 17, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = p.hill;
+    ctx.beginPath();
+    ctx.moveTo(0, GROUND);
+    for (let x = 0; x <= W; x += 75) ctx.lineTo(x, GROUND - 15 - Math.sin((x + groundOffset * .12) * .012) * 9);
+    ctx.lineTo(W, GROUND); ctx.fill();
     clouds.forEach(drawCloud);
-    ctx.fillStyle=night?"#354a42":"#edf2e9";ctx.beginPath();ctx.moveTo(0,GROUND);for(let x=0;x<=W;x+=90)ctx.lineTo(x,GROUND-22-Math.sin(x*.012)*11);ctx.lineTo(W,GROUND);ctx.fill();
-    rect(0,GROUND,W,2,ground);
-    for(let i=0;i<34;i++){const x=(i*37-groundOffset*.7+W*3)%W;rect(x,GROUND+12+(i%3)*8,3+(i%2)*3,1,night?"#53685c":"#d9e2d5");}
-    obstacles.forEach(o=>o.type==="bird"?drawBird(o):drawCactus(o));
+  }
+
+  function drawParticles() {
+    for (const part of particles) {
+      ctx.globalAlpha = Math.max(0, part.life / part.max);
+      rect(part.x, part.y, part.size, part.size, part.color);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawSpeedLines() {
+    if (speed < 540 || state !== "running") return;
+    ctx.globalAlpha = Math.min(.22, (speed - 540) / 900);
+    for (let i = 0; i < 5; i++) {
+      const x = (i * 197 - elapsed * speed * 1.7 + W * 5) % W;
+      rect(x, 65 + (i * 37) % 115, 15 + (i % 3) * 8, 1, palette().ink);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function draw() {
+    ctx.save();
+    if (shake > 0) ctx.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake);
+    drawBackground();
+    drawSpeedLines();
+    drawGround();
+    obstacles.forEach(o => o.type === "bird" ? drawBird(o) : drawCactus(o));
     drawDino();
-    particles.forEach(p=>{ctx.globalAlpha=Math.max(0,p.life*2);rect(p.x,p.y,3,3,"#d6a45d");ctx.globalAlpha=1;});
-    if(state==="ready"){ctx.fillStyle=night?"#c6d5c9":"#87978a";ctx.font="10px ui-monospace,monospace";ctx.fillText("PRESS SPACE TO START",W-190,28);}
+    drawParticles();
+
+    if (state === "ready") {
+      ctx.fillStyle = night ? "#b9c6be" : "#929a94";
+      ctx.font = "bold 10px ui-monospace,monospace";
+      ctx.fillText("PRESS SPACE TO START", W - 190, 27);
+    }
+    if (score > 0 && Math.floor(score) % 100 === 0 && score % 100 < 2) {
+      ctx.globalAlpha = 1 - (score % 100) / 2;
+      ctx.fillStyle = palette().ink;
+      ctx.font = "bold 13px ui-monospace,monospace";
+      ctx.fillText("+" + Math.floor(score / 100) * 100, 440, 65);
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore();
   }
-  function frame(now){
-    const dt=Math.min(.032,(now-lastTime)/1000||0);lastTime=now;
-    update(dt);draw();requestAnimationFrame(frame);
+
+  function frame(now) {
+    const dt = Math.min(.04, Math.max(0, (now - lastTime) / 1000 || 0));
+    lastTime = now;
+    update(dt);
+    draw();
+    requestAnimationFrame(frame);
   }
-  function setDuck(on){if(state==="running" && dino.onGround)dino.duck=on;}
-  document.addEventListener("keydown",e=>{
-    if(["Space","ArrowUp","ArrowDown"].includes(e.code))e.preventDefault();
-    if(e.code==="Space"||e.code==="ArrowUp"||e.code==="KeyW")jump();
-    if(e.code==="ArrowDown"||e.code==="KeyS")setDuck(true);
-    if(e.code==="KeyP"||e.code==="Escape")togglePause();
-    if(e.code==="Enter"&&state==="over")start();
+
+  // Pre-position night sky details without external assets.
+  for (let i = 0; i < 28; i++) stars.push({ x: (i * 137) % W, y: 18 + (i * 43) % 120, size: i % 4 === 0 ? 2 : 1 });
+  for (let i = 0; i < 4; i++) clouds.push({ x: 90 + i * 255, y: 45 + (i % 3) * 35, s: .7 + (i % 2) * .2, v: 17 });
+
+  document.addEventListener("keydown", e => {
+    if (["Space", "ArrowUp", "ArrowDown"].includes(e.code)) e.preventDefault();
+    if (e.repeat && (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW")) return;
+    if (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW") jump();
+    if (e.code === "ArrowDown" || e.code === "KeyS") setDuck(true);
+    if (e.code === "KeyP" || e.code === "Escape") togglePause();
+    if (e.code === "Enter" && state === "over") start();
   });
-  document.addEventListener("keyup",e=>{if(e.code==="ArrowDown"||e.code==="KeyS")setDuck(false);});
-  canvas.addEventListener("pointerdown",e=>{e.preventDefault();if(state==="paused")togglePause();else jump();});
-  startButton.addEventListener("click",start);
-  restartButton.addEventListener("click",()=>{reset();setState("ready");start();});
-  soundButton.addEventListener("click",()=>{soundOn=!soundOn;soundButton.classList.toggle("muted",!soundOn);soundButton.textContent=soundOn?"♫":"♪";});
-  document.addEventListener("visibilitychange",()=>{if(document.hidden&&state==="running")togglePause();});
-  reset();setState("ready");requestAnimationFrame(frame);
+  document.addEventListener("keyup", e => {
+    if (e.code === "ArrowDown" || e.code === "KeyS") setDuck(false);
+  });
+  window.addEventListener("blur", () => { if (state === "running") togglePause(); duckHeld = false; });
+  canvas.addEventListener("pointerdown", e => {
+    e.preventDefault();
+    if (state === "paused") togglePause();
+    else jump();
+  });
+  startButton.addEventListener("click", start);
+  restartButton.addEventListener("click", () => { reset(); setState("ready"); start(); });
+  soundButton.addEventListener("click", () => {
+    soundOn = !soundOn;
+    soundButton.classList.toggle("muted", !soundOn);
+    soundButton.textContent = soundOn ? "♫" : "♪";
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden && state === "running") togglePause();
+  });
+
+  reset();
+  setState("ready");
+  requestAnimationFrame(frame);
 })();
