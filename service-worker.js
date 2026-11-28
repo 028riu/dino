@@ -1,10 +1,11 @@
-const CACHE_NAME = "dino-run-v4";
+const CACHE_NAME = "dino-run-v5";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./css/style.css",
   "./js/game.js",
   "./manifest.webmanifest",
+  "./favicon.svg",
   "./assets/100-offline-sprite.png"
 ];
 

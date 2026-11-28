@@ -6,6 +6,10 @@
   const $ = (id) => document.getElementById(id);
   const scoreEl = $("score"), bestEl = $("best"), stateText = $("stateText");
   const startOverlay = $("startOverlay"), pauseOverlay = $("pauseOverlay");
+  // Older cached HTML may not contain these overlay labels; keep the game running anyway.
+  const overlayKicker = startOverlay?.querySelector(".overlay-kicker") ?? null;
+  const overlayTitle = startOverlay?.querySelector(".overlay-title") ?? null;
+  const overlayHint = startOverlay?.querySelector("p") ?? null;
   const startButton = $("startButton"), restartButton = $("restartButton");
   const soundButton = $("soundButton");
   const spriteSheet = new Image();
@@ -86,15 +90,15 @@
     startOverlay.classList.toggle("hidden", next !== "ready" && next !== "over");
     pauseOverlay.classList.toggle("hidden", next !== "paused");
     if (next === "over") {
-      $(".overlay-kicker").textContent = "THAT WAS A GOOD RUN";
-      $(".overlay-title").textContent = "GAME OVER";
+      if (overlayKicker) overlayKicker.textContent = "THAT WAS A GOOD RUN";
+      if (overlayTitle) overlayTitle.textContent = "GAME OVER";
       startButton.innerHTML = "TRY AGAIN <span>↻</span>";
-      startOverlay.querySelector("p").textContent = "Nhấn Space hoặc chạm để chơi lại";
+      if (overlayHint) overlayHint.textContent = "Nhấn Space hoặc chạm để chơi lại";
     } else if (next === "ready") {
-      $(".overlay-kicker").textContent = "YOUR ADVENTURE STARTS HERE";
-      $(".overlay-title").textContent = "READY?";
+      if (overlayKicker) overlayKicker.textContent = "YOUR ADVENTURE STARTS HERE";
+      if (overlayTitle) overlayTitle.textContent = "READY?";
       startButton.innerHTML = "START RUN <span>→</span>";
-      startOverlay.querySelector("p").textContent = "Nhấn SPACE hoặc chạm vào màn hình để bắt đầu";
+      if (overlayHint) overlayHint.textContent = "Nhấn SPACE hoặc chạm vào màn hình để bắt đầu";
     }
   }
 
