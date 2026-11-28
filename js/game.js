@@ -8,6 +8,9 @@
   const startOverlay = $("startOverlay"), pauseOverlay = $("pauseOverlay");
   const startButton = $("startButton"), restartButton = $("restartButton");
   const soundButton = $("soundButton");
+  const spriteSheet = new Image();
+  spriteSheet.decoding = "async";
+  spriteSheet.src = "./assets/100-offline-sprite.png";
 
   const W = canvas.width, H = canvas.height, GROUND = 244;
   const BEST_KEY = "dino-run-best-v1";
@@ -181,13 +184,13 @@
     if (bird) {
       const heights = [GROUND - 49, GROUND - 77, GROUND - 104];
       const y = heights[Math.floor(Math.random() * heights.length)];
-      obstacles.push({ x: W + 25, y, w: 46, h: 32, type: "bird", phase: Math.random() * 6, flap: 0 });
+      obstacles.push({ x: W + 25, y, w: 46, h: 40, type: "bird", phase: Math.random() * 6, flap: 0 });
       return;
     }
     const cluster = Math.random();
     const count = cluster < .22 ? 3 : cluster < .58 ? 2 : 1;
     const tall = Math.random() < .38;
-    const unitW = tall ? 25 : 17, h = tall ? 66 : 47;
+    const unitW = tall ? 25 : 17, h = tall ? 50 : 35;
     obstacles.push({ x: W + 25, y: GROUND - h, w: count * unitW + (count - 1) * 5, h, type: "cactus", count, unitW });
   }
 
@@ -286,14 +289,24 @@
     ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
   }
 
+  function drawSprite(sx, sy, sw, sh, dx, dy, dw = sw, dh = sh) {
+    if (!spriteSheet.complete || !spriteSheet.naturalWidth) return false;
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.filter = night ? "invert(1)" : "none";
+    ctx.drawImage(spriteSheet, sx, sy, sw, sh, Math.round(dx), Math.round(dy), dw, dh);
+    ctx.restore();
+    return true;
+  }
+
   function drawCloud(c) {
-    const p = palette();
-    ctx.fillStyle = p.cloud;
-    ctx.beginPath();
-    ctx.ellipse(c.x, c.y, 22 * c.s, 6 * c.s, 0, 0, Math.PI * 2);
-    ctx.ellipse(c.x - 12 * c.s, c.y + 2 * c.s, 11 * c.s, 6 * c.s, 0, 0, Math.PI * 2);
-    ctx.ellipse(c.x + 10 * c.s, c.y + 1 * c.s, 14 * c.s, 7 * c.s, 0, 0, Math.PI * 2);
-    ctx.fill();
+    if (!drawSprite(86, 2, 46, 14, c.x - 23 * c.s, c.y - 7 * c.s, 46 * c.s, 14 * c.s)) {
+      const p = palette();
+      ctx.fillStyle = p.cloud;
+      ctx.beginPath();
+      ctx.ellipse(c.x, c.y, 22 * c.s, 6 * c.s, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   function drawPixelMask(mask, x, y, pixel, color) {
@@ -307,99 +320,53 @@
   }
 
   function drawDino() {
-    const p = palette(), x = Math.round(dino.x), y = Math.round(dino.y);
-    const c = p.ink;
-    ctx.save();
-    if (dino.duck) {
-      // Chrome-style low running silhouette: long body, tiny arms and two cycling legs.
-      rect(x + 1, y + 22, 35, 16, c);
-      rect(x + 8, y + 17, 29, 17, c);
-      rect(x + 27, y + 12, 16, 17, c);
-      rect(x + 34, y + 8, 10, 12, c);
-      rect(x + 41, y + 13, 5, 3, c);
-      rect(x - 4, y + 25, 14, 5, c);
-      rect(x + 24, y + 29, 7, 4, c);
-      rect(x + 34, y + 17, 3, 3, p.eye);
-      const f = Math.floor(dino.runFrame) % 2;
-      if (f === 0) { rect(x + 9, y + 35, 7, 10, c); rect(x + 5, y + 43, 11, 3, c); rect(x + 27, y + 35, 7, 7, c); }
-      else { rect(x + 15, y + 35, 7, 7, c); rect(x + 27, y + 35, 7, 10, c); rect(x + 26, y + 43, 11, 3, c); }
-    } else {
-      // Tail, torso, neck and squared head follow the original runner's recognizable profile.
-      rect(x + 1, y + 27, 13, 5, c);
-      rect(x + 7, y + 24, 8, 8, c);
-      rect(x + 12, y + 19, 21, 21, c);
-      rect(x + 17, y + 14, 18, 25, c);
-      rect(x + 23, y + 9, 18, 20, c);
-      rect(x + 29, y + 4, 15, 17, c);
-      rect(x + 36, y + 9, 8, 8, c);
-      rect(x + 42, y + 13, 5, 4, c);
-      rect(x + 34, y + 10, 3, 3, p.eye);
-      rect(x + 24, y + 29, 8, 3, c);
-      rect(x + 30, y + 31, 3, 4, c);
-      const f = Math.floor(dino.runFrame) % 2;
-      if (!dino.onGround) {
-        rect(x + 13, y + 38, 7, 8, c); rect(x + 27, y + 38, 7, 8, c);
-        rect(x + 9, y + 44, 10, 3, c); rect(x + 27, y + 44, 10, 3, c);
-      } else if (f === 0) {
-        rect(x + 14, y + 37, 7, 9, c); rect(x + 10, y + 44, 11, 3, c);
-        rect(x + 28, y + 35, 7, 8, c); rect(x + 31, y + 42, 10, 3, c);
-      } else {
-        rect(x + 12, y + 35, 7, 8, c); rect(x + 8, y + 42, 10, 3, c);
-        rect(x + 27, y + 37, 7, 9, c); rect(x + 27, y + 44, 11, 3, c);
-      }
+    const x = dino.x;
+    if (dino.duck && dino.onGround) {
+      const frame = Math.floor(dino.runFrame / 2) % 2;
+      const sourceX = 848 + (frame ? 323 : 264);
+      if (drawSprite(sourceX, 2, 59, 25, x - 7, GROUND - 25, 59, 25)) return;
     }
-    ctx.restore();
+
+    let frameX;
+    if (state === "over") frameX = 220;
+    else if (!dino.onGround) frameX = 0;
+    else if (state === "ready") frameX = Math.floor(elapsed * 3) % 2 ? 44 : 0;
+    else frameX = Math.floor(dino.runFrame) % 2 ? 132 : 88;
+
+    if (!drawSprite(848 + frameX, 2, 44, 47, x, GROUND - 47, 44, 47)) {
+      const p = palette();
+      rect(x + 8, GROUND - 43, 29, 39, p.ink);
+      rect(x + 27, GROUND - 47, 17, 18, p.ink);
+    }
   }
 
   function drawCactus(o) {
-    const p = palette(), x = Math.round(o.x), y = Math.round(o.y);
-    const unit = o.unitW || 17, count = o.count || 1;
+    const tall = o.h > 40;
+    const sourceX = tall ? 332 : 228;
+    const width = tall ? 25 : 17;
+    const height = tall ? 50 : 35;
+    const count = o.count || 1;
+    const spacing = width + 5;
     for (let i = 0; i < count; i++) {
-      const cx = x + i * (unit + 5), tall = o.h > 55;
-      const stemW = tall ? 11 : 9;
-      rect(cx + 5, y + 1, stemW, o.h - 1, p.ink);
-      rect(cx + 2, y + o.h * .32, 5, 4, p.ink);
-      rect(cx, y + o.h * .19, 5, o.h * .18, p.ink);
-      rect(cx + 14, y + o.h * .56, 5, 4, p.ink);
-      rect(cx + 14, y + o.h * .39, 5, o.h * .19, p.ink);
-      rect(cx + 8, y + 4, 2, o.h - 9, night ? "#aab8ae" : "#777");
+      drawSprite(sourceX, 2, width, height, Math.round(o.x + i * spacing), GROUND - height, width, height);
     }
   }
 
   function drawBird(o) {
-    const p = palette(), x = Math.round(o.x), y = Math.round(o.y);
-    const flap = Math.floor(o.flap / 2) % 2;
-    rect(x + 12, y + 13, 24, 9, p.ink);
-    rect(x + 31, y + 8, 11, 11, p.ink);
-    rect(x + 40, y + 12, 6, 3, p.ink);
-    rect(x + 34, y + 11, 2, 2, p.eye);
-    if (flap === 0) {
-      rect(x + 8, y + 2, 8, 11, p.ink);
-      rect(x + 16, y + 6, 9, 7, p.ink);
-      rect(x + 12, y + 22, 8, 8, p.ink);
-      rect(x + 20, y + 23, 9, 5, p.ink);
-    } else {
-      rect(x + 9, y + 18, 9, 11, p.ink);
-      rect(x + 18, y + 19, 9, 8, p.ink);
-      rect(x + 12, y + 4, 8, 6, p.ink);
+    const frame = Math.floor(o.flap / 2) % 2;
+    if (!drawSprite(134 + frame * 46, 2, 46, 40, o.x, o.y, 46, 40)) {
+      const p = palette();
+      rect(o.x + 12, o.y + 13, 24, 9, p.ink);
+      rect(o.x + 31, o.y + 8, 11, 11, p.ink);
     }
-    rect(x + 17, y + 21, 3, 7, p.ink);
-    rect(x + 30, y + 21, 3, 7, p.ink);
   }
 
   function drawGround() {
     const p = palette();
-    rect(0, GROUND, W, 2, p.ground);
-    for (let i = 0; i < 46; i++) {
-      const x = (i * 31 - groundOffset) % (W + 20);
-      const px = x < 0 ? x + W + 20 : x;
-      const y = GROUND + 12 + (i % 4) * 7;
-      rect(px, y, i % 5 === 0 ? 7 : 3, 1, p.dust);
-    }
-    // Tiny stones and irregular ground marks scroll at a different speed.
-    for (let i = 0; i < 12; i++) {
-      const x = (i * 89 - groundOffset * .42 + W * 2) % W;
-      rect(x, GROUND + 5 + (i % 3) * 12, 2, 2, p.dust);
+    if (drawSprite(2, 54, 600, 12, 0, GROUND, 600, 12)) {
+      drawSprite(2, 54, 300, 12, 600, GROUND, 300, 12);
+    } else {
+      rect(0, GROUND, W, 2, p.ground);
     }
   }
 

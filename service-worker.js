@@ -1,10 +1,11 @@
-const CACHE_NAME = "dino-run-v3";
+const CACHE_NAME = "dino-run-v4";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./css/style.css",
   "./js/game.js",
-  "./manifest.webmanifest"
+  "./manifest.webmanifest",
+  "./assets/100-offline-sprite.png"
 ];
 
 self.addEventListener("install", event => {
