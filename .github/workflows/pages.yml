@@ -25,6 +25,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Validate JavaScript module syntax
+        run: node --input-type=module --check < game.js
+
       - name: Configure Pages
         uses: actions/configure-pages@v5
         with:
