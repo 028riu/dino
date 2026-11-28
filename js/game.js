@@ -257,7 +257,7 @@
     shake = Math.max(0, shake - dt * 24);
 
     const box = dino.duck
-      ? { x: dino.x + 5, y: dino.y + 23, w: 38, h: 23 }
+      ? { x: dino.x + 5, y: dino.y + 27, w: 38, h: 17 }
       : { x: dino.x + 8, y: dino.y + 7, w: 29, h: 39 };
 
     for (const o of obstacles) {
