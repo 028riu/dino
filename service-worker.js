@@ -1,4 +1,4 @@
-const CACHE_NAME = "dino-run-v2";
+const CACHE_NAME = "dino-run-v3";
 const APP_SHELL = [
   "./",
   "./index.html",
