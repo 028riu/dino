@@ -48,3 +48,8 @@ dino/
 ```
 
 This repository is an independent implementation inspired by the endless-runner genre. It does not bundle Chromium's original source code or sprite assets.
+
+
+## Latest update
+
+The GitHub Pages build is refreshed from the latest `main` commit. Original Chromium T-Rex pixel sprites are included locally for offline play; see `THIRD_PARTY_NOTICES.md` for licensing.
