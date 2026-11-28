@@ -22,7 +22,6 @@
     startOverlay.classList.toggle("hidden", next !== "ready" && next !== "over");
     pauseOverlay.classList.toggle("hidden", next !== "paused");
     if (next === "over") {
-      $("overlay-kicker").textContent = "THAT WAS A GOOD RUN";
       document.querySelector(".overlay-kicker").textContent = "THAT WAS A GOOD RUN";
       document.querySelector(".overlay-title").textContent = "GAME OVER";
       startButton.innerHTML = "TRY AGAIN <span>↻</span>";
@@ -148,7 +147,6 @@
     ctx.fillStyle=night?"#354a42":"#edf2e9";ctx.beginPath();ctx.moveTo(0,GROUND);for(let x=0;x<=W;x+=90)ctx.lineTo(x,GROUND-22-Math.sin(x*.012)*11);ctx.lineTo(W,GROUND);ctx.fill();
     rect(0,GROUND,W,2,ground);
     for(let i=0;i<34;i++){const x=(i*37-groundOffset*.7+W*3)%W;rect(x,GROUND+12+(i%3)*8,3+(i%2)*3,1,night?"#53685c":"#d9e2d5");}
-    clouds.forEach(drawCloud);
     obstacles.forEach(o=>o.type==="bird"?drawBird(o):drawCactus(o));
     drawDino();
     particles.forEach(p=>{ctx.globalAlpha=Math.max(0,p.life*2);rect(p.x,p.y,3,3,"#d6a45d");ctx.globalAlpha=1;});
