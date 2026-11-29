@@ -3,8 +3,8 @@ import * as THREE from 'three';
 const $ = (id) => document.getElementById(id);
 const root = $('game');
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x9bcbd0);
-scene.fog = new THREE.FogExp2(0x9bcbd0, 0.0028);
+scene.background = new THREE.Color(0xb9e0df);
+scene.fog = new THREE.FogExp2(0xb9e0df, 0.0018);
 
 const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 360);
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
@@ -12,16 +12,16 @@ renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.6));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12;
+renderer.toneMappingExposure = 1.28;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.domElement.id = 'worldCanvas';
 renderer.domElement.tabIndex = 0;
 root.appendChild(renderer.domElement);
 
-const hemi = new THREE.HemisphereLight(0xe5fbff, 0x52644b, 1.65);
+const hemi = new THREE.HemisphereLight(0xeaffff, 0x71856a, 2.25);
 scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xffe3b2, 2.35);
+const sun = new THREE.DirectionalLight(0xffedc9, 2.8);
 sun.position.set(-34, 52, 24);
 sun.castShadow = true;
 sun.shadow.mapSize.set(1536, 1536);
@@ -57,11 +57,16 @@ const clamp = THREE.MathUtils.clamp;
 const CELL = 1.3;
 
 function islandLevel(x, z) {
-  const r = Math.sqrt((x / 25.5) ** 2 + (z / 19.7) ** 2);
-  if (r > 1.035) return -99;
-  const edge = clamp((1.02 - r) / 0.48, 0, 1);
-  const noise = Math.sin(x * 0.23) * 0.38 + Math.cos(z * 0.27) * 0.31 + Math.sin((x + z) * 0.13) * 0.24;
-  return Math.max(0, Math.min(5, Math.round(0.4 + edge * 3.6 + noise)));
+  // Sample the same voxel cell and exact height equation used to build the island.
+  const gx = Math.round((x + 25.5) / CELL) * CELL - 25.5;
+  const gz = Math.round((z + 19.7) / CELL) * CELL - 19.7;
+  const r = Math.sqrt((gx / 25.5) ** 2 + (gz / 19.7) ** 2);
+  if (r > 1.02) return -99;
+  const edge = clamp((1 - r) / 0.5, 0, 1);
+  const noise = Math.sin(gx * 0.23) * 0.35
+    + Math.cos(gz * 0.19) * 0.3
+    + Math.sin((gx + gz) * 0.11) * 0.2;
+  return Math.max(0, Math.round(edge * 4.2 + noise));
 }
 function groundHeight(x, z) {
   const level = islandLevel(x, z);
@@ -196,8 +201,8 @@ for (const [x,z,c] of [[-11,6,'flower'],[-10,7,'white'],[10,10,'flower'],[11,10,
 // Merge the entire static voxel environment into one InstancedMesh with per-instance colors.
 const voxelMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, vertexColors: true, flatShading: true });
 const voxelMesh = new THREE.InstancedMesh(cubeGeometry, voxelMaterial, voxelItems.length);
-voxelMesh.castShadow = true;
-voxelMesh.receiveShadow = true;
+voxelMesh.castShadow = false;
+voxelMesh.receiveShadow = false;
 const dummy = new THREE.Object3D();
 const tmpColor = new THREE.Color();
 voxelItems.forEach((v, i) => {
@@ -267,6 +272,8 @@ scene.add(farSea);
 
 // Player: a small, fully voxel-styled explorer with pivoted limbs for readable movement.
 const player = new THREE.Group();
+const visual = new THREE.Group();
+player.add(visual);
 const playerMats = {
   skin: new THREE.MeshStandardMaterial({color:0xdcae83,roughness:1}),
   shirt: new THREE.MeshStandardMaterial({color:0x2e7182,roughness:1}),
@@ -286,17 +293,17 @@ function part(parent, material, sx, sy, sz, x, y, z) {
   parent.add(mesh);
   return mesh;
 }
-part(player, playerMats.shirt, .88, 1.02, .54, 0, 1.55, 0);
-part(player, playerMats.scarf, .94, .18, .58, 0, 2.03, 0);
-part(player, playerMats.skin, .72, .72, .68, 0, 2.48, -.015);
-part(player, playerMats.hair, .78, .22, .74, 0, 2.87, .02);
-part(player, playerMats.hair, .84, .18, .82, 0, 2.75, .02);
-for (const ex of [-.19,.19]) part(player, playerMats.eye, .075,.085,.045,ex,2.5,-.365);
+part(visual, playerMats.shirt, .88, 1.02, .54, 0, 1.55, 0);
+part(visual, playerMats.scarf, .94, .18, .58, 0, 2.03, 0);
+part(visual, playerMats.skin, .72, .72, .68, 0, 2.48, -.015);
+part(visual, playerMats.hair, .78, .22, .74, 0, 2.87, .02);
+part(visual, playerMats.hair, .84, .18, .82, 0, 2.75, .02);
+for (const ex of [-.19,.19]) part(visual, playerMats.eye, .075,.085,.045,ex,2.5,-.365);
 const armPivots = [];
 for (const x of [-.57,.57]) {
   const pivot = new THREE.Group();
   pivot.position.set(x,1.9,0);
-  player.add(pivot);
+  visual.add(pivot);
   part(pivot,playerMats.shirtLight,.3,.35,.34,0,-.13,0);
   part(pivot,playerMats.skin,.27,.62,.3,0,-.57,0);
   armPivots.push(pivot);
@@ -305,7 +312,7 @@ const legPivots = [];
 for (const x of [-.23,.23]) {
   const pivot = new THREE.Group();
   pivot.position.set(x,.98,0);
-  player.add(pivot);
+  visual.add(pivot);
   part(pivot,playerMats.pants,.34,.62,.38,0,-.31,0);
   part(pivot,playerMats.boots,.36,.2,.5,0,-.68,-.045);
   legPivots.push(pivot);
@@ -387,8 +394,12 @@ $('resumeButton').addEventListener('click',resumeGame);
 $('backToTitle').addEventListener('click',returnToTitle);
 document.addEventListener('pointerlockchange',()=>{
   state.pointerLocked=document.pointerLockElement===renderer.domElement;
+  if (state.pointerLocked) {
+    state.dragging=false;
+    state.dragFallback=false;
+  }
   $('lookHint').classList.toggle('hidden',state.pointerLocked || matchMedia('(pointer:coarse)').matches);
-  if (!state.pointerLocked && state.started && !state.paused && !matchMedia('(pointer:coarse)').matches) {
+  if (!state.pointerLocked && state.started && !state.paused && !matchMedia('(pointer:coarse)').matches && !state.dragging) {
     pauseGame(false);
   }
 });
@@ -398,22 +409,20 @@ document.addEventListener('pointerlockerror',()=>{
   toast('Không khóa được chuột — hãy kéo chuột để xoay camera.');
 });
 document.addEventListener('mousemove',(event)=>{
-  if (!state.started || state.paused) return;
-  if (state.pointerLocked) {
-    state.yaw -= event.movementX * .00225;
-    state.pitch = clamp(state.pitch + event.movementY * .0018, .12, .92);
-  } else if (state.dragging && state.dragFallback) {
-    state.yaw -= event.movementX * .004;
-    state.pitch = clamp(state.pitch + event.movementY * .003, .12, .92);
-  }
+  if (!state.started || state.paused || !state.pointerLocked) return;
+  state.yaw -= event.movementX * .0024;
+  state.pitch = clamp(state.pitch + event.movementY * .002, .12, .92);
 });
 renderer.domElement.addEventListener('pointerdown',(event)=>{
   if (!state.started || state.paused) return;
   if (event.pointerType==='mouse' && !state.pointerLocked) {
-    if (state.dragFallback) {
-      state.dragging=true;
-      renderer.domElement.setPointerCapture?.(event.pointerId);
-    } else requestLock();
+    // Begin drag immediately; Pointer Lock takes over only if the browser accepts it.
+    state.dragging=true;
+    state.dragFallback=true;
+    state.lastTouchX=event.clientX;
+    state.lastTouchY=event.clientY;
+    renderer.domElement.setPointerCapture?.(event.pointerId);
+    requestLock();
   } else if (event.pointerType!=='mouse') {
     state.dragging=true;
     state.touchLook=true;
@@ -423,14 +432,15 @@ renderer.domElement.addEventListener('pointerdown',(event)=>{
   }
 });
 renderer.domElement.addEventListener('pointermove',(event)=>{
-  if (!state.started || state.paused || !state.dragging || event.pointerType==='mouse' && state.pointerLocked) return;
+  if (!state.started || state.paused || !state.dragging || (event.pointerType==='mouse' && state.pointerLocked)) return;
   if (state.touchLook || state.dragFallback) {
     const dx=event.clientX-(state.lastTouchX ?? event.clientX);
     const dy=event.clientY-(state.lastTouchY ?? event.clientY);
     state.lastTouchX=event.clientX;
     state.lastTouchY=event.clientY;
-    state.yaw-=dx*.004;
-    state.pitch=clamp(state.pitch+dy*.003,.12,.92);
+    const sensitivity=event.pointerType==='mouse' ? .0045 : .0035;
+    state.yaw-=dx*sensitivity;
+    state.pitch=clamp(state.pitch+dy*sensitivity,.12,.92);
   }
 });
 function endDrag(){state.dragging=false;state.touchLook=false;}
@@ -533,7 +543,8 @@ function updatePlayer(dt,time) {
   legPivots[1].rotation.x=-stride;
   armPivots[0].rotation.x=-stride*.65;
   armPivots[1].rotation.x=stride*.65;
-  player.position.y += moving ? Math.abs(Math.sin(time*10.5))*.018 : 0;
+  // Bob the visual model only; never accumulate animation offset into physics height.
+  visual.position.y = moving ? Math.abs(Math.sin(time * 10.5)) * 0.045 : 0;
 }
 
 function updateCamera(dt) {
@@ -562,7 +573,8 @@ function animateEnvironment(dt,time) {
   const attr=waterGeometry.attributes.position;
   for(let i=0;i<attr.count;i++){
     const x=waterBase[i*3], y=waterBase[i*3+1];
-    attr.array[i*3+2]=Math.sin(x*.09+time*.8)*.055+Math.cos(y*.075-time*.55)*.045;
+    const z = waterBase[i*3+2];
+    attr.array[i*3+1]=Math.sin(x*.09+time*.8)*.055+Math.cos(z*.075-time*.55)*.045;
   }
   attr.needsUpdate=true;
   waterGeometry.computeVertexNormals();

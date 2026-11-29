@@ -10,7 +10,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 .loading{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:16px;background:#0b2636;color:#c4d8d8;font-size:10px;letter-spacing:3px;transition:opacity .4s}
 .loader{width:38px;height:38px;border:2px solid #ffffff20;border-top-color:var(--gold);border-radius:50%;animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
-.start-screen{position:fixed;inset:0;z-index:20;display:flex;align-items:center;padding:clamp(28px,7vw,110px);background:linear-gradient(90deg,rgba(5,22,34,.94) 0%,rgba(5,22,34,.78) 38%,rgba(5,22,34,.16) 78%),linear-gradient(0deg,rgba(5,22,34,.5),transparent 40%);transition:opacity .55s,visibility .55s}
+.start-screen{position:fixed;inset:0;z-index:20;display:flex;align-items:center;padding:clamp(28px,7vw,110px);background:linear-gradient(90deg,rgba(5,22,34,.76) 0%,rgba(5,22,34,.48) 38%,rgba(5,22,34,.08) 78%),linear-gradient(0deg,rgba(5,22,34,.18),transparent 40%);transition:opacity .55s,visibility .55s}
 .start-screen.leaving{opacity:0;visibility:hidden;pointer-events:none}
 .start-shade{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 75% 38%,rgba(255,202,125,.16),transparent 28%),linear-gradient(135deg,transparent 45%,rgba(76,179,177,.08))}
 .start-content{position:relative;max-width:590px;margin-top:-2vh}
@@ -61,7 +61,7 @@ kbd{display:inline-grid;place-items:center;min-width:19px;height:19px;padding:0 
 .toast.show{opacity:1;transform:translate(-50%,0)}
 .mobile-pad,.mobile-jump,.mobile-legend{display:none}
 @media(max-width:760px){
- .start-screen{padding:9vw;background:linear-gradient(90deg,rgba(5,22,34,.88),rgba(5,22,34,.4)),linear-gradient(0deg,rgba(5,22,34,.55),transparent 55%)}
+ .start-screen{padding:9vw;background:linear-gradient(90deg,rgba(5,22,34,.78),rgba(5,22,34,.34)),linear-gradient(0deg,rgba(5,22,34,.22),transparent 55%)}
  .start-content{margin-top:-5vh}.start-content h1{font-size:clamp(65px,17vw,94px)}.subtitle{font-size:17px;letter-spacing:8px}.start-content p{max-width:330px;font-size:11px}
  .start-meta{gap:12px;margin-top:30px;font-size:7px}.start-footer{font-size:7px}
  .topbar{height:66px;padding:12px 13px}.brand{margin-right:14px;gap:7px}.brand-symbol{font-size:21px}.brand b{font-size:14px}.brand small{font-size:6px}
